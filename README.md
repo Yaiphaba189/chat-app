@@ -1,152 +1,97 @@
-# 🔐 E2EE Chat Application
+# Encrypted Chat
 
+A real-time chat app that encrypts text messages in the browser before sending them. The server stores and relays the encrypted text without the keys needed to read it.
 
-A secure, real-time chat application featuring **End-to-End Encryption (E2EE)**, built with Next.js, Socket.IO, and PostgreSQL. This application ensures that your conversations remain private and secure, with a modern and responsive user interface.
+Built with Next.js, Socket.IO, PostgreSQL and the browser's Web Crypto API.
 
-## 🚀 Features
+## Features
 
--   **🔒 End-to-End Encryption**: 
-    -   Messages are encrypted on the client-side using **RSA-OAEP** for secure key exchange and **AES-GCM** for message encryption.
-    -   **Self-Decryption**: Messages are encrypted for both the recipient and the sender, allowing you to read your own sent messages across different sessions and devices.
-    -   **Secure Key Management**: Private keys are stored locally (using `localStorage` for the MVP), while public keys are exchanged securely via the server.
--   **⚡ Real-time Messaging**: Powered by a dedicated **Socket.IO** server for instant message delivery and updates.
--   **🛡️ Authentication**: Secure Email/Password login using **NextAuth.js** (Credentials Provider).
--   **🎨 Modern UI**: A sleek, dark-mode interface built with **Tailwind CSS** and **Lucide Icons**.
--   **💬 Room Management**: Create and manage 1:1 chats with other users seamlessly.
+- Encrypted one-to-one text messages
+- Real-time delivery and online status
+- Image and document sharing (files are not encrypted, see [Security](#security))
+- Email and password accounts, with passwords hashed using bcrypt
 
-## 🛠 Tech Stack
+## How the encryption works
 
-| Component | Technology |
-| :--- | :--- |
-| **Frontend** | Next.js 16 (App Router), React 19, Tailwind CSS 4, Lucide React |
-| **Backend** | Node.js, Socket.IO Server, Express |
-| **Database** | PostgreSQL, Prisma ORM |
-| **Security** | Web Crypto API (Native browser standard), NextAuth.js |
-| **Language** | TypeScript |
+1. The browser creates a 2048-bit RSA-OAEP key pair. The public key goes to the server, and the private key stays in the browser.
+2. Each message is encrypted with AES-256-GCM.
+3. The AES key is encrypted twice, once for the recipient and once for the sender, so both can read the conversation.
+4. The server saves the encrypted message and passes it on over Socket.IO.
 
-## 🏗 Architecture
+The cryptography is in [`frontend/lib/crypto.ts`](frontend/lib/crypto.ts).
 
-The project is organized as a monorepo with two main services:
+## Run it
 
-1.  **`frontend/`**: The Next.js application that handles the User Interface, Authentication, and API routes.
-2.  **`backend/`**: A standalone Node.js server running Socket.IO to handle real-time communication events.
+You need Node.js 20.9 or later and PostgreSQL.
 
-Both services connect to the same **PostgreSQL** database using **Prisma ORM** for data persistence.
-
-## 📂 Project Structure
-
-```
-chat-app/
-├── backend/                # Node.js + Socket.IO Server
-│   ├── prisma/             # Database schema and migrations
-│   ├── server.ts           # Entry point for the backend
-│   └── ...
-├── frontend/               # Next.js Application
-│   ├── app/                # App Router pages and layouts
-│   ├── components/         # Reusable UI components
-│   ├── lib/                # Utility functions (crypto, api, etc.)
-│   └── ...
-├── README.md               # Project documentation
-└── ...
-```
-
-## 🏁 Getting Started
-
-Follow these steps to set up the project locally.
-
-### Prerequisites
-
--   **Node.js** (v18 or higher)
--   **npm** or **yarn**
--   **PostgreSQL** (running locally or via a cloud provider like Supabase/Neon)
-
-### 1. Clone the Repository
+**1. Start the backend**
 
 ```bash
-git clone <repository-url>
-cd chat-app
-```
-
-### 2. Backend Setup
-
-Navigate to the backend directory and install dependencies:
-
-```bash
-cd backend
+git clone https://github.com/Yaiphaba189/chat-app
+cd chat-app/backend
 npm install
 ```
 
-Create a `.env` file in the `backend/` directory:
+Create `backend/.env` with your database address:
 
 ```env
 DATABASE_URL="postgresql://user:password@localhost:5432/chat_db?schema=public"
-PORT=4000
 ```
-
-Generate the Prisma client and push the schema to your database:
 
 ```bash
 npx prisma generate
 npx prisma db push
-```
-
-Start the backend server:
-
-```bash
 npm run dev
 ```
-> The backend will run on `http://localhost:4000`
 
-### 3. Frontend Setup
+**2. Start the frontend**
 
-Open a new terminal, navigate to the frontend directory, and install dependencies:
+In a second terminal, from the `chat-app` folder:
 
 ```bash
-cd ../frontend
+cd frontend
 npm install
 ```
 
-Create a `.env.local` file in the `frontend/` directory:
+Create `frontend/.env.local`. You can generate a secret with `openssl rand -base64 32`:
 
 ```env
 NEXTAUTH_URL="http://localhost:3000"
-NEXTAUTH_SECRET="your-super-secret-key-at-least-32-chars"
+NEXTAUTH_SECRET="your-generated-secret"
 NEXT_PUBLIC_BACKEND_URL="http://localhost:4000"
 ```
-
-Start the frontend development server:
 
 ```bash
 npm run dev
 ```
-> The frontend will run on `http://localhost:3000`
 
-### 4. Usage
+**3. Try it**
 
-1.  Open `http://localhost:3000` in your browser.
-2.  Register a new account.
-3.  Open the app in a second browser window (or Incognito mode) and register a second account.
-4.  Start a chat between the two users and test the real-time encrypted messaging!
+Open http://localhost:3000 and register an account. Register a second account in a private window, then start a chat between them.
 
-## 🔧 Troubleshooting
+## Project structure
 
-### JWEDecryptionFailed Error
-This error usually happens when `NEXTAUTH_SECRET` is missing or has changed.
-1.  Verify `.env.local` has a valid `NEXTAUTH_SECRET`.
-2.  Restart the frontend server.
-3.  Clear your browser cookies and try logging in again.
+| Path | Contents |
+| --- | --- |
+| [`frontend/app/`](frontend/app) | Pages and API routes |
+| [`frontend/components/Chat/`](frontend/components/Chat) | Chat interface, encryption and decryption |
+| [`backend/server.ts`](backend/server.ts) | Socket.IO server |
+| [`backend/routes.ts`](backend/routes.ts) | REST API |
+| [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma) | Database schema |
 
-### Cannot Connect to Backend
-1.  Ensure the backend server is running on port `4000`.
-2.  Check that `NEXT_PUBLIC_BACKEND_URL` in `frontend/.env.local` matches the backend URL.
-3.  Check the browser console for CORS errors.
+## Security
 
-## 🔒 Security Note
+This is a learning project and has not had a security review. Do not use it for sensitive conversations. Known gaps:
 
-**Key Storage**: In this MVP, private keys are stored in `localStorage` for simplicity. This is vulnerable to XSS attacks. For a production-grade application, consider using `IndexedDB` with proper safeguards or a dedicated key management solution.
+- **Uploaded files are not encrypted.** Anyone with a file's link can open it.
+- **The backend does not verify callers.** It trusts the user details sent with a request, including requests to change a public key. Fixing this comes before any public deployment.
+- **Private keys are kept in `localStorage`.** A cross-site scripting bug could expose them. They also exist in one browser only, so messages cannot be read on another device.
 
+## Troubleshooting
 
+- **`JWEDecryptionFailed`:** check `NEXTAUTH_SECRET`, restart the frontend and clear your cookies.
+- **Cannot connect to the backend:** check that it is running on port 4000.
 
-## 📄 License
+## License
 
-This project is licensed under the MIT License.
+MIT
