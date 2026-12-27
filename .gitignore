@@ -72,3 +72,6 @@ yarn-error.log*
 # Local development
 .vscode/
 .idea/
+
+# User uploads
+backend/uploads/
